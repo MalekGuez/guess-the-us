@@ -44,7 +44,7 @@ export default async function Home() {
       </header>
       <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col items-center justify-center gap-8 px-6 pb-16 pt-12">
         <h1 className="text-center text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl md:text-4xl">
-          Devinez le Pokémon Ultra-Shiny avant la révélation finale !
+          Devinez le Pokémon UltraShiny avant la révélation finale !
         </h1>
 
         <QuizGame imageNames={imageNames} />

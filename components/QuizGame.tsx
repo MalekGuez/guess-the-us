@@ -45,14 +45,7 @@ export default function QuizGame({
   revealDurationSeconds = DEFAULT_REVEAL_DURATION_SECONDS,
   autoAdvanceDelaySeconds = DEFAULT_AUTO_ADVANCE_DELAY_SECONDS,
 }: QuizGameProps) {
-  const [seed, setSeed] = useState(() => Math.random());
-  const orderedImages = useMemo(
-    () => (imageNames.length > 0 ? shuffle(imageNames) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [imageNames.join("|"), seed],
-  );
-
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentImageName, setCurrentImageName] = useState<string | null>(null);
   const [status, setStatus] = useState<GameStatus>("idle");
   const [progress, setProgress] = useState(0);
   const animationFrameRef = useRef<number | null>(null);
@@ -61,10 +54,12 @@ export default function QuizGame({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageElementRef = useRef<HTMLImageElement | null>(null);
+  const upcomingImagesRef = useRef<string[]>([]);
+  const lastImageRef = useRef<string | null>(null);
 
-  const currentImage = orderedImages[currentIndex];
+  const currentImage = currentImageName;
   const displayName = currentImage ? getPokemonDisplayName(currentImage) : "";
-  const hasImages = orderedImages.length > 0;
+  const hasImages = imageNames.length > 0;
 
   const stopAnimation = useCallback(() => {
     if (animationFrameRef.current != null) {
@@ -127,8 +122,9 @@ export default function QuizGame({
 
   useEffect(() => {
     stopAnimation();
-    setCurrentIndex(0);
-    setSeed(Math.random());
+    upcomingImagesRef.current = [];
+    lastImageRef.current = null;
+    setCurrentImageName(null);
     setStatus("idle");
     setProgress(0);
   }, [imageNames.join("|"), stopAnimation]);
@@ -154,50 +150,72 @@ export default function QuizGame({
     [progress, revealDurationSeconds],
   );
 
-  const beginReveal = useCallback(
-    (nextIndex?: number, options?: { reshuffle?: boolean }) => {
-      if (!hasImages) {
-        return;
-      }
+  const drawNextImage = useCallback(() => {
+    if (!hasImages) {
+      return null;
+    }
 
-      stopAnimation();
-
-      if (options?.reshuffle) {
-        setSeed(Math.random());
-      }
-
-      if (typeof nextIndex === "number") {
-        setCurrentIndex((previous) =>
-          previous === nextIndex ? previous : nextIndex,
+    if (upcomingImagesRef.current.length === 0) {
+      const pool = shuffle(imageNames);
+      if (pool.length > 1 && lastImageRef.current) {
+        const swapIndex = pool.findIndex(
+          (name) => name !== lastImageRef.current,
         );
+        if (swapIndex > 0) {
+          [pool[0], pool[swapIndex]] = [pool[swapIndex], pool[0]];
+        }
       }
+      upcomingImagesRef.current = pool;
+    }
 
-      setProgress(0);
-      setStatus("playing");
-      runReveal();
-    },
-    [hasImages, runReveal, stopAnimation, setCurrentIndex, setSeed],
-  );
+    let nextImage = upcomingImagesRef.current.shift() ?? null;
+    if (
+      nextImage &&
+      lastImageRef.current &&
+      nextImage === lastImageRef.current &&
+      upcomingImagesRef.current.length > 0
+    ) {
+      const alternative = upcomingImagesRef.current.shift() ?? null;
+      if (alternative) {
+        upcomingImagesRef.current.push(nextImage);
+        nextImage = alternative;
+      }
+    }
 
-  const handleStart = useCallback(() => {
-    beginReveal(currentIndex);
-  }, [beginReveal, currentIndex]);
+    if (nextImage) {
+      lastImageRef.current = nextImage;
+    }
+    return nextImage;
+  }, [hasImages, imageNames]);
 
-  const goToNextImage = useCallback(() => {
-    if (orderedImages.length === 0) {
+  const beginReveal = useCallback(() => {
+    if (!hasImages) {
       return;
     }
 
-    let nextIndex = currentIndex + 1;
-    let reshuffle = false;
+    stopAnimation();
 
-    if (nextIndex >= orderedImages.length) {
-      nextIndex = 0;
-      reshuffle = true;
+    const nextImage = drawNextImage();
+    if (!nextImage) {
+      setCurrentImageName(null);
+      setProgress(0);
+      setStatus("idle");
+      return;
     }
 
-    beginReveal(nextIndex, { reshuffle });
-  }, [beginReveal, currentIndex, orderedImages.length]);
+    setCurrentImageName(nextImage);
+    setProgress(0);
+    setStatus("playing");
+    runReveal();
+  }, [drawNextImage, hasImages, runReveal, stopAnimation]);
+
+  const handleStart = useCallback(() => {
+    beginReveal();
+  }, [beginReveal]);
+
+  const goToNextImage = useCallback(() => {
+    beginReveal();
+  }, [beginReveal]);
 
   useEffect(() => {
     if (autoAdvanceTimeoutRef.current) {
