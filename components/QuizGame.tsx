@@ -31,15 +31,6 @@ const MAX_PIXEL_BLOCK_SIZE = 90;
 const MIN_PIXEL_BLOCK_SIZE = 1;
 const DEFAULT_CANVAS_BASE_SIZE = 768;
 
-function shuffle<T>(items: T[]): T[] {
-  const clone = [...items];
-  for (let i = clone.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [clone[i], clone[j]] = [clone[j], clone[i]];
-  }
-  return clone;
-}
-
 export default function QuizGame({
   imageNames,
   revealDurationSeconds = DEFAULT_REVEAL_DURATION_SECONDS,
@@ -48,6 +39,7 @@ export default function QuizGame({
   const [currentImageName, setCurrentImageName] = useState<string | null>(null);
   const [status, setStatus] = useState<GameStatus>("idle");
   const [progress, setProgress] = useState(0);
+  const [isNameRevealed, setIsNameRevealed] = useState(false);
   const animationFrameRef = useRef<number | null>(null);
   const autoAdvanceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -97,7 +89,7 @@ export default function QuizGame({
 
       animationFrameRef.current = null;
       setProgress(1);
-      setStatus("revealed");
+      // Ne pas révéler automatiquement le nom, on reste en "playing"
     };
 
     animationFrameRef.current = requestAnimationFrame(tick);
@@ -111,6 +103,7 @@ export default function QuizGame({
     stopAnimation();
     setProgress(0);
     setStatus("idle");
+    setIsNameRevealed(false);
   }, [currentImage, stopAnimation]);
 
   useEffect(
@@ -127,6 +120,7 @@ export default function QuizGame({
     setCurrentImageName(null);
     setStatus("idle");
     setProgress(0);
+    setIsNameRevealed(false);
   }, [imageNames.join("|"), stopAnimation]);
 
   const pixelBlockSize = useMemo(() => {
@@ -156,7 +150,8 @@ export default function QuizGame({
     }
 
     if (upcomingImagesRef.current.length === 0) {
-      const pool = shuffle(imageNames);
+      // Utiliser l'ordre fixe (pas de mélange) pour l'événement
+      const pool = [...imageNames];
       if (pool.length > 1 && lastImageRef.current) {
         const swapIndex = pool.findIndex(
           (name) => name !== lastImageRef.current,
@@ -206,6 +201,7 @@ export default function QuizGame({
     setCurrentImageName(nextImage);
     setProgress(0);
     setStatus("playing");
+    setIsNameRevealed(false);
     runReveal();
   }, [drawNextImage, hasImages, runReveal, stopAnimation]);
 
@@ -216,6 +212,11 @@ export default function QuizGame({
   const goToNextImage = useCallback(() => {
     beginReveal();
   }, [beginReveal]);
+
+  const revealName = useCallback(() => {
+    setIsNameRevealed(true);
+    setStatus("revealed");
+  }, []);
 
   useEffect(() => {
     if (autoAdvanceTimeoutRef.current) {
@@ -468,7 +469,14 @@ export default function QuizGame({
               En attente
             </div>
           ) : null}
-          {status === "revealed" ? (
+          {progress >= 0.995 && !isNameRevealed ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+              <span className="rounded-full border border-white/15 bg-black/60 px-3 py-1 text-xs font-medium uppercase tracking-[0.35em] text-zinc-200">
+                Image dévoilée
+              </span>
+            </div>
+          ) : null}
+          {isNameRevealed ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
               <span className="rounded-full border border-white/15 bg-black/60 px-3 py-1 text-xs font-medium uppercase tracking-[0.35em] text-zinc-200">
                 Terminé
@@ -532,20 +540,33 @@ export default function QuizGame({
 
       <div className="flex flex-col items-center gap-4 text-center">
         <div className="rounded-full border border-white/5 bg-zinc-900/60 px-4 py-2 text-xs font-medium uppercase tracking-[0.35em] text-zinc-500">
-          {status === "revealed"
+          {isNameRevealed
             ? "Réponse"
             : status === "idle"
               ? "Préparez-vous"
-              : "Devinez"}
+              : progress >= 0.995
+                ? "Prêt à révéler"
+                : "Devinez"}
         </div>
-        <p className="text-3xl font-semibold tracking-tight text-white md:text-4xl">
-          {status === "revealed"
-            ? displayName || currentImage
-            : status === "idle"
-              ? ""
-              : "..."}
-        </p>
+        {progress >= 0.995 && !isNameRevealed ? (
+          <button
+            type="button"
+            onClick={revealName}
+            className="rounded-full bg-[#3395ff] px-6 py-2 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(51,149,255,0.42)] transition hover:bg-[#2c86e6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#a5d4ff] cursor-pointer"
+          >
+            Révéler
+          </button>
+        ) : (
+          <p className="text-3xl font-semibold tracking-tight text-white md:text-4xl">
+            {isNameRevealed
+              ? displayName || currentImage
+              : status === "idle"
+                ? ""
+                : "..."}
+          </p>
+        )}
       </div>
+
     </section>
   );
 }

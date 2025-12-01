@@ -1,6 +1,69 @@
 import QuizGame from "@/components/QuizGame";
+import RulesModal from "@/components/RulesModal";
 
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"];
+
+const MANUAL_ORDER: string[] = [
+  "gardevoir.png",
+  "milobellus.png",
+  "dracolosse.png",
+  "mewtwo_mega_y.png",
+  "charibari.png",
+  "kyurem.png",
+  "lunala.png",
+  "giratina_origin.png",
+  "dialga_origin.png",
+  "cosmog.png",
+  "marshadow.png",
+  "zarude.png",
+  "zygarde.png",
+  "regigigas.png",
+  "regieleki.png",
+  "melmetal.png",
+  "diancie.png",
+  "mew.png",
+  "ethernatos.png",
+  "bekaglacon.png",
+  "dimocles.png",
+  "clamiral.png",
+  "ekaiser.png",
+  "archeduc.png",
+  "croaporal.png",
+  "electrode.png",
+  "chochodile.png",
+  "clamiral_hisui.png",
+  "dialga.png",
+  "cliticlic.png",
+  "roigada.png",
+  "craparoi.png",
+  "chelours.png",
+  "elekid.png",
+  "embrochet.png",
+  "feuforeve.png",
+  "kirlia.png",
+  "floette.png",
+  "fouinar.png",
+  "trioxhydre.png",
+  "hexagel.png",
+  "moumouflon.png",
+  "sorcilence.png",
+  "patachiot.png",
+  "germeclat.png",
+  "lokhlass.png",
+  "nigosier.png",
+  "moustillon.png",
+  "ponchiot.png",
+  "lezargus.png",
+  "strassie.png",
+  "nostenfer.png",
+  "sarmurai.png",
+  "goupelin.png",
+  "malosse.png",
+  "pyronille.png",
+  "trousselin.png",
+  "tygnon.png",
+  "zarbi.png",
+];
 
 async function getImageNamesFromPublicFolder() {
   const fs = await import("node:fs/promises");
@@ -11,15 +74,35 @@ async function getImageNamesFromPublicFolder() {
   try {
     const files = await fs.readdir(imagesDir, { withFileTypes: true });
 
-    return files
+    const allImageNames = files
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
       .filter((name) =>
         IMAGE_EXTENSIONS.some((extension) =>
           name.toLowerCase().endsWith(extension),
         ),
-      )
-      .sort((a, b) => a.localeCompare(b));
+      );
+
+    // Utiliser l'ordre manuel fixe, puis ajouter les images non listées à la fin
+    const orderedNames: string[] = [];
+    const usedNames = new Set<string>();
+
+    // Ajouter les images dans l'ordre manuel
+    for (const name of MANUAL_ORDER) {
+      if (allImageNames.includes(name)) {
+        orderedNames.push(name);
+        usedNames.add(name);
+      }
+    }
+
+    // Ajouter les images non listées dans l'ordre manuel à la fin
+    for (const name of allImageNames) {
+      if (!usedNames.has(name)) {
+        orderedNames.push(name);
+      }
+    }
+
+    return orderedNames;
   } catch (error) {
     console.warn(
       `[quiz] Impossible de lire le dossier public/images : ${
@@ -49,6 +132,7 @@ export default async function Home() {
 
         <QuizGame imageNames={imageNames} />
       </main>
+      <RulesModal />
     </div>
   );
 }

@@ -36,6 +36,7 @@ export const POKEMON_NAME_MAP: Record<string, string> = {
   malosse: "Malosse",
   marshadow: "Marshadow",
   melmetal: "Melmetal",
+  milobellus: "Milobellus",
   mew: "Mew",
   mewtwo_mega_y: "Mewtwo (Méga-Évolution Y)",
   moumouflon: "Moumouflon",
